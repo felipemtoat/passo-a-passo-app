@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!-- Tres folhas empilhadas; a de cima marcada de amarelo, como no leitor. -->
+  <rect width="32" height="32" rx="7" fill="#14568c"/>
+  <rect x="7" y="8" width="18" height="4" rx="2" fill="#ffd23f"/>
+  <rect x="7" y="15" width="18" height="4" rx="2" fill="#ffffff" opacity="0.85"/>
+  <rect x="7" y="22" width="11" height="4" rx="2" fill="#ffffff" opacity="0.5"/>
+</svg>

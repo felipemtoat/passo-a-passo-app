@@ -38,7 +38,7 @@ export function TutorialCard({ tutorial, onOpen }: TutorialCardProps) {
             className="size-full object-cover"
           />
         ) : (
-          <div className="flex size-full items-center justify-center px-6 text-center font-heading text-xl text-muted-foreground">
+          <div className="flex size-full items-center justify-center px-6 text-center font-heading text-xl break-words text-muted-foreground">
             {tutorial.app || tutorial.title}
           </div>
         )}
@@ -53,11 +53,11 @@ export function TutorialCard({ tutorial, onOpen }: TutorialCardProps) {
       <div className="flex h-[36%] flex-col justify-between gap-2 py-4 pr-4 pl-6">
         <div>
           {tutorial.app ? (
-            <p className="text-sm font-semibold tracking-wide text-muted-foreground">
+            <p className="text-sm font-semibold tracking-wide break-words text-muted-foreground">
               {tutorial.app}
             </p>
           ) : null}
-          <h3 className="mt-1 line-clamp-3 font-heading text-lg leading-tight sm:text-xl">
+          <h3 className="mt-1 line-clamp-3 font-heading text-lg leading-tight break-words sm:text-xl">
             {tutorial.title}
           </h3>
         </div>

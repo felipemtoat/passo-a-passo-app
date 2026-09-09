@@ -335,9 +335,12 @@ function SortableSheet({
           <Label htmlFor={captionId} className="text-sm">
             O que fazer nesta folha
           </Label>
+          {/* maxLength igual ao limite da API: sem isso da para digitar
+              mais e so descobrir no erro do salvamento. */}
           <Textarea
             id={captionId}
             rows={2}
+            maxLength={280}
             disabled={disabled}
             value={sheet.caption}
             onChange={(event) => onUpdate(sheet.id, { caption: event.target.value })}
@@ -352,6 +355,7 @@ function SortableSheet({
           </Label>
           <Input
             id={tipId}
+            maxLength={280}
             disabled={disabled}
             value={sheet.tip}
             onChange={(event) => onUpdate(sheet.id, { tip: event.target.value })}

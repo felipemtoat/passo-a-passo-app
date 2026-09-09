@@ -150,7 +150,7 @@ export default function AdminTutorialsPage() {
 
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h2 className="text-xl leading-tight">{tutorial.title}</h2>
+                    <h2 className="text-xl leading-tight break-words">{tutorial.title}</h2>
                     <Badge variant={tutorial.published ? "default" : "secondary"}>
                       {tutorial.published ? "Publicado" : "Rascunho"}
                     </Badge>

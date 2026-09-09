@@ -157,7 +157,13 @@ export function TutorialViewer({ tutorial, onClose }: TutorialViewerProps) {
               </div>
             </header>
 
-            <div className="relative min-h-0 flex-1 bg-black">
+            {/*
+              overflow-hidden nao e enfeite: a imagem de fundo usa scale-110 e
+              sem recorte ela vaza 5% da altura para fora da caixa, por cima
+              da barra de botoes — escurecendo os botoes e, pior, roubando o
+              clique da metade de cima deles.
+            */}
+            <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
               {frame ? (
                 frame.kind === "photo" ? (
                   <img
@@ -191,12 +197,18 @@ export function TutorialViewer({ tutorial, onClose }: TutorialViewerProps) {
                           <p className="font-heading text-sm font-semibold tracking-wide text-highlight">
                             Passo {stepNumber}
                           </p>
-                          <p className="mt-2 text-2xl leading-snug font-semibold sm:text-3xl">
+                          {/*
+                            break-words porque a legenda vem digitada: um
+                            "palavrao" sem espaco nenhum nao tem onde quebrar
+                            e escapa da caixa na horizontal, empurrando barra
+                            de rolagem na tela inteira.
+                          */}
+                          <p className="mt-2 text-2xl leading-snug font-semibold break-words sm:text-3xl">
                             {frame.sheet.caption}
                           </p>
                           {frame.sheet.tip ? (
                             <div className="mt-5 rounded-xl border-l-4 border-highlight bg-white/12 px-4 py-3.5 supports-backdrop-filter:backdrop-blur-sm">
-                              <p className="text-base leading-relaxed text-white/90">
+                              <p className="text-base leading-relaxed break-words text-white/90">
                                 {frame.sheet.tip}
                               </p>
                             </div>
@@ -213,7 +225,12 @@ export function TutorialViewer({ tutorial, onClose }: TutorialViewerProps) {
               )}
             </div>
 
-            <nav className="grid shrink-0 grid-cols-2 border-t border-white/12">
+            {/*
+              Fundo e z-index explicitos: a barra e sempre clicavel, entao
+              nada da area da imagem pode passar na frente nem tingir os
+              botoes — os dois sintomas do scale-110 sem recorte.
+            */}
+            <nav className="relative z-10 grid shrink-0 grid-cols-2 border-t border-white/12 bg-black">
               <button
                 type="button"
                 onClick={goPrevious}

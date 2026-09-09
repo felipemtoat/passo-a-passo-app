@@ -241,6 +241,7 @@ export default function TutorialEditorPage() {
         <Field label="Título" htmlFor="title" error={errors.title}>
           <Input
             value={form.title}
+            maxLength={120}
             onChange={(event) => setForm({ ...form, title: event.target.value })}
             placeholder="Como fazer uma chamada de vídeo"
             {...fieldA11y("title", { error: errors.title })}
@@ -255,6 +256,7 @@ export default function TutorialEditorPage() {
         >
           <Textarea
             value={form.description}
+            maxLength={400}
             onChange={(event) => setForm({ ...form, description: event.target.value })}
             {...fieldA11y("description", { error: errors.description })}
           />
@@ -282,6 +284,7 @@ export default function TutorialEditorPage() {
           <Field label="Aplicativo (opcional)" htmlFor="app" error={errors.app}>
             <Input
               value={form.app}
+              maxLength={60}
               onChange={(event) => setForm({ ...form, app: event.target.value })}
               placeholder="WhatsApp"
               {...fieldA11y("app", { error: errors.app })}

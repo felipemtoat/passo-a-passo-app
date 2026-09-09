@@ -64,6 +64,38 @@ export default function AdminTutorialsPage() {
     onError: () => toast.error("Não foi possível excluir o tutorial."),
   })
 
+  /*
+    A copia sempre nasce rascunho, mesmo que o original esteja publicado —
+    duplicar serve para editar uma variacao, e publicar duas vezes o mesmo
+    conteudo por engano seria o resultado mais facil de errar aqui.
+  */
+  const duplicate = useMutation({
+    mutationFn: (tutorial: Tutorial) =>
+      api.request<Tutorial>("/admin/tutorials", {
+        method: "POST",
+        body: {
+          title: `${tutorial.title} (Cópia)`,
+          description: tutorial.description,
+          area: tutorial.area,
+          app: tutorial.app,
+          published: false,
+          coverUrl: tutorial.coverUrl,
+          coverPath: tutorial.coverPath,
+          sheets: tutorial.sheets.map((sheet) => ({
+            caption: sheet.caption,
+            tip: sheet.tip,
+            imageUrl: sheet.imageUrl,
+            storagePath: sheet.storagePath,
+          })),
+        },
+      }),
+    onSuccess: () => {
+      invalidate()
+      toast.success("Tutorial duplicado como rascunho.")
+    },
+    onError: () => toast.error("Não foi possível duplicar o tutorial."),
+  })
+
   const tutorials = data?.items ?? []
 
   return (
@@ -105,7 +137,7 @@ export default function AdminTutorialsPage() {
               >
                 <span
                   aria-hidden
-                  className="mt-1 h-16 w-2 shrink-0 rounded-full"
+                  className="w-2 shrink-0 self-stretch rounded-full"
                   style={{ backgroundColor: area.color }}
                 />
                 {cover ? (
@@ -147,6 +179,9 @@ export default function AdminTutorialsPage() {
                     <DropdownMenuContent align="end" className="min-w-56">
                       <DropdownMenuItem onSelect={() => togglePublish.mutate(tutorial)}>
                         {tutorial.published ? "Voltar para rascunho" : "Publicar agora"}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => duplicate.mutate(tutorial)}>
+                        Duplicar tutorial
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         variant="destructive"

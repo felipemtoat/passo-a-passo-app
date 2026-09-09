@@ -1,48 +1,64 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { ArrowLeftIcon, ArrowRightIcon, CheckIcon } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { getArea } from "@/lib/areas"
-import type { Tutorial } from "@/types"
-import { cn } from "cn"
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, XIcon } from "lucide-react"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import type { Tutorial, TutorialSheet } from "@/types"
 
 interface TutorialViewerProps {
   tutorial: Tutorial | null
   onClose: () => void
 }
 
-/**
- * Uma folha por vez, sempre no mesmo lugar da tela: a imagem nao muda de
- * tamanho entre passos (proporcao fixa 9:16) para nao obrigar o leitor a
- * reencontrar o conteudo a cada toque.
- */
+/*
+  Cada folha vira dois quadros: primeiro a explicacao sobre a propria imagem
+  desfocada, depois a foto limpa ocupando a tela inteira.
+
+  A legenda embaixo da foto era o problema: texto longo empurrava a imagem
+  para um canto, e no celular sobrava uma tira de foto com um bloco de texto
+  cortado. Separando os dois, cada um usa a tela inteira na sua vez.
+
+  Os dois quadros sao o mesmo passo para quem le: contam o mesmo numero no
+  contador e ocupam a mesma barra de progresso, que enche pela metade no
+  texto e completa na foto.
+*/
+interface Frame {
+  sheet: TutorialSheet
+  sheetIndex: number
+  kind: "text" | "photo"
+}
+
+function buildFrames(sheets: TutorialSheet[]): Frame[] {
+  return sheets.flatMap((sheet, sheetIndex) => {
+    const photo: Frame = { sheet, sheetIndex, kind: "photo" }
+    // Folha sem texto nenhum nao ganha quadro de texto: seria uma tela vazia.
+    const hasText = Boolean(sheet.caption?.trim() || sheet.tip?.trim())
+    if (!hasText) return [photo]
+    return [{ sheet, sheetIndex, kind: "text" } as Frame, photo]
+  })
+}
+
 export function TutorialViewer({ tutorial, onClose }: TutorialViewerProps) {
-  const [index, setIndex] = useState(0)
+  const [step, setStep] = useState(0)
 
   useEffect(() => {
-    setIndex(0)
+    setStep(0)
   }, [tutorial?.id])
 
   const sheets = tutorial?.sheets ?? []
+  const frames = useMemo(() => buildFrames(sheets), [sheets])
   const total = sheets.length
-  const sheet = sheets[index]
-  const area = useMemo(() => getArea(tutorial?.area ?? ""), [tutorial?.area])
+  const frame = frames[step]
+  const stepNumber = frame ? frame.sheetIndex + 1 : 0
 
-  const isFirst = index === 0
-  const isLast = index >= total - 1
+  const isFirst = step === 0
+  const isLast = step >= frames.length - 1
 
   const goNext = useCallback(() => {
     if (isLast) onClose()
-    else setIndex((current) => current + 1)
+    else setStep((current) => current + 1)
   }, [isLast, onClose])
 
   const goPrevious = useCallback(() => {
-    setIndex((current) => Math.max(0, current - 1))
+    setStep((current) => Math.max(0, current - 1))
   }, [])
 
   useEffect(() => {
@@ -61,127 +77,170 @@ export function TutorialViewer({ tutorial, onClose }: TutorialViewerProps) {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [tutorial, goNext, goPrevious])
 
-  // Carrega a folha seguinte em segundo plano: numa internet lenta a espera
+  // Carrega a imagem seguinte em segundo plano: numa internet lenta a espera
   // entre passos e o que mais desanima quem esta seguindo o tutorial.
   useEffect(() => {
-    const next = sheets[index + 1]
+    const next = frames[step + 1]
     if (!next) return
     const image = new Image()
-    image.src = next.imageUrl
-  }, [index, sheets])
+    image.src = next.sheet.imageUrl
+  }, [step, frames])
 
   return (
     <Dialog open={Boolean(tutorial)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="flex h-[100dvh] max-h-none w-screen max-w-none flex-col gap-0 rounded-none bg-paper p-0 sm:max-w-none"
+        aria-describedby={undefined}
+        className="flex h-[100dvh] max-h-none w-screen max-w-none flex-col gap-0 rounded-none bg-black p-0 text-white ring-0 sm:max-w-none"
       >
         {tutorial ? (
           <>
-            <header className="shrink-0 border-b-2 border-rule bg-card">
-              <div className="mx-auto flex max-w-3xl items-start justify-between gap-4 px-4 pt-4 pb-3 sm:px-6">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold" style={{ color: area.color }}>
-                    {tutorial.app ? `${area.label} · ${tutorial.app}` : area.label}
-                  </p>
-                  <DialogTitle className="mt-1 line-clamp-2 text-xl sm:text-2xl">
-                    {tutorial.title}
-                  </DialogTitle>
-                </div>
-                <Button variant="outline" onClick={onClose} className="shrink-0">
-                  Fechar
-                </Button>
-              </div>
+            {/* A tela aqui e da foto; o titulo fica so para leitor de tela. */}
+            <DialogTitle className="sr-only">{tutorial.title}</DialogTitle>
 
-              <div className="mx-auto max-w-3xl px-4 pb-3 sm:px-6">
-                <div className="flex items-center gap-3">
-                  <div
-                    className="flex h-3 flex-1 gap-1 overflow-hidden rounded-full"
-                    role="progressbar"
-                    aria-valuemin={1}
-                    aria-valuemax={total}
-                    aria-valuenow={index + 1}
-                    aria-label={`Passo ${index + 1} de ${total}`}
-                  >
-                    {sheets.map((item, position) => (
+            <p className="sr-only" aria-live="polite">
+              Passo {stepNumber} de {total}
+              {frame ? (frame.kind === "text" ? ", explicação" : ", foto") : ""}
+            </p>
+
+            {/*
+              Cabecalho por cima da imagem, nao acima dela: a foto ganha a
+              altura inteira da tela. O degrade escuro segura a leitura do
+              contador e do X sobre qualquer imagem.
+            */}
+            <header className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/80 via-black/40 to-transparent pt-3 pb-10">
+              <div className="mx-auto w-full max-w-3xl px-4">
+                <div
+                  className="flex gap-1"
+                  role="progressbar"
+                  aria-valuemin={1}
+                  aria-valuemax={total}
+                  aria-valuenow={stepNumber}
+                  aria-label={`Passo ${stepNumber} de ${total}`}
+                >
+                  {sheets.map((item, position) => {
+                    const filled =
+                      position < (frame?.sheetIndex ?? 0)
+                        ? 100
+                        : position > (frame?.sheetIndex ?? 0)
+                          ? 0
+                          : frame?.kind === "text"
+                            ? 50
+                            : 100
+                    return (
                       <span
                         key={item.id}
-                        className={cn(
-                          "h-full flex-1 rounded-full",
-                          position <= index ? "bg-highlight" : "bg-muted",
-                        )}
-                      />
-                    ))}
-                  </div>
-                  <p className="shrink-0 text-base font-semibold">
-                    Passo {index + 1} de {total}
+                        className="h-1 flex-1 overflow-hidden rounded-full bg-white/25"
+                      >
+                        <span
+                          className="block h-full rounded-full bg-highlight transition-[width] duration-300"
+                          style={{ width: `${filled}%` }}
+                        />
+                      </span>
+                    )
+                  })}
+                </div>
+
+                <div className="mt-2.5 flex items-center justify-between gap-4">
+                  <p className="text-sm font-semibold tabular-nums text-white/85">
+                    {stepNumber}/{total}
                   </p>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Fechar tutorial"
+                    className="pointer-events-auto grid size-11 place-items-center rounded-full bg-white/15 text-white transition-colors supports-backdrop-filter:backdrop-blur-sm hover:bg-white/28"
+                  >
+                    <XIcon aria-hidden className="size-5" />
+                  </button>
                 </div>
               </div>
             </header>
 
-            {/*
-              A imagem cede altura para o texto, nao o contrario: a explicacao
-              do passo tem que estar visivel junto com a foto, sem rolagem.
-            */}
-            <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col items-center gap-4 px-4 py-4 sm:px-6 sm:py-6">
-              {sheet ? (
-                <>
+            <div className="relative min-h-0 flex-1 bg-black">
+              {frame ? (
+                frame.kind === "photo" ? (
                   <img
-                    key={sheet.id}
-                    src={sheet.imageUrl}
-                    alt={sheet.caption}
-                    className="min-h-0 w-auto max-w-full flex-1 rounded-xl border-2 border-rule bg-card object-contain"
+                    key={`${frame.sheet.id}-foto`}
+                    src={frame.sheet.imageUrl}
+                    alt={frame.sheet.caption}
+                    className="absolute inset-0 size-full object-contain"
                   />
+                ) : (
+                  <>
+                    {/*
+                      A propria imagem do passo, desfocada, serve de fundo: da
+                      contexto do que vem a seguir sem competir com o texto.
+                      O scale evita a borda transparente que o blur cria.
+                    */}
+                    <img
+                      aria-hidden
+                      src={frame.sheet.imageUrl}
+                      alt=""
+                      className="absolute inset-0 size-full scale-110 object-cover blur-2xl"
+                    />
+                    <div className="absolute inset-0 bg-black/65" />
 
-                  <div className="w-full max-w-xl shrink-0 overflow-y-auto">
-                    <p className="text-step font-semibold">
-                      <span className="mr-2 font-heading" style={{ color: area.color }}>
-                        {index + 1}.
-                      </span>
-                      {sheet.caption}
-                    </p>
-                    {sheet.tip ? (
-                      <p className="mt-3 rounded-lg border-l-4 border-highlight bg-card px-4 py-3 text-base">
-                        {sheet.tip}
-                      </p>
-                    ) : null}
-                  </div>
-                </>
+                    {/*
+                      min-h-full no filho e o que mantem o texto centrado
+                      quando ele e curto e ainda deixa rolar quando e longo.
+                    */}
+                    <div className="absolute inset-0 overflow-y-auto">
+                      <div className="flex min-h-full items-center justify-center px-5 pt-24 pb-10 sm:px-8">
+                        <div className="w-full max-w-2xl">
+                          <p className="font-heading text-sm font-semibold tracking-wide text-highlight">
+                            Passo {stepNumber}
+                          </p>
+                          <p className="mt-2 text-2xl leading-snug font-semibold sm:text-3xl">
+                            {frame.sheet.caption}
+                          </p>
+                          {frame.sheet.tip ? (
+                            <div className="mt-5 rounded-xl border-l-4 border-highlight bg-white/12 px-4 py-3.5 supports-backdrop-filter:backdrop-blur-sm">
+                              <p className="text-base leading-relaxed text-white/90">
+                                {frame.sheet.tip}
+                              </p>
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )
               ) : (
-                <DialogDescription className="py-10">
+                <div className="flex h-full items-center justify-center px-6 text-center text-white/80">
                   Este tutorial ainda não tem folhas publicadas.
-                </DialogDescription>
+                </div>
               )}
             </div>
 
-            <footer className="shrink-0 border-t-2 border-rule bg-card">
-              <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-4 sm:px-6">
-                <Button
-                  variant="outline"
-                  size="xl"
-                  onClick={goPrevious}
-                  disabled={isFirst}
-                  className="flex-1"
-                >
-                  <ArrowLeftIcon aria-hidden />
-                  Anterior
-                </Button>
-                <Button size="xl" onClick={goNext} className="flex-[1.6]">
-                  {isLast ? (
-                    <>
-                      <CheckIcon aria-hidden />
-                      Terminei
-                    </>
-                  ) : (
-                    <>
-                      Próximo
-                      <ArrowRightIcon aria-hidden />
-                    </>
-                  )}
-                </Button>
-              </div>
-            </footer>
+            <nav className="grid shrink-0 grid-cols-2 border-t border-white/12">
+              <button
+                type="button"
+                onClick={goPrevious}
+                disabled={isFirst}
+                className="flex h-14 items-center justify-center gap-2 text-lg font-semibold text-white/85 transition-colors hover:bg-white/8 disabled:text-white/25 disabled:hover:bg-transparent"
+              >
+                <ArrowLeftIcon aria-hidden className="size-5" />
+                Anterior
+              </button>
+              <button
+                type="button"
+                onClick={goNext}
+                className="flex h-14 items-center justify-center gap-2 border-l border-white/12 bg-primary text-lg font-semibold text-primary-foreground transition-colors hover:bg-primary/88"
+              >
+                {isLast ? (
+                  <>
+                    <CheckIcon aria-hidden className="size-5" />
+                    Terminei
+                  </>
+                ) : (
+                  <>
+                    Próximo
+                    <ArrowRightIcon aria-hidden className="size-5" />
+                  </>
+                )}
+              </button>
+            </nav>
           </>
         ) : null}
       </DialogContent>
